@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Annotateur de Script Vidéo</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --amber: #EF9F27; --amber-light: #FAEEDA; --amber-dark: #854F0B;
+    --teal: #1D9E75; --teal-light: #E1F5EE; --teal-dark: #085041;
+    --blue: #378ADD; --blue-light: #E6F1FB; --blue-dark: #185FA5;
+    --bg: #F8F6F1; --surface: #FFFFFF;
+    --border: rgba(0,0,0,0.08); --border-strong: rgba(0,0,0,0.14);
+    --text: #1A1A18; --text-muted: #6B6B68; --text-hint: #9E9E9A;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .top-bar {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 18px 40px; display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-family: 'DM Serif Display', serif; font-size: 20px; color: var(--text); }
+  .logo span { color: var(--amber); }
+  .status-badge {
+    font-size: 12px; padding: 5px 12px; border-radius: 20px;
+    background: var(--teal-light); color: var(--teal-dark); font-weight: 500;
+  }
+
+  .main { max-width: 900px; margin: 0 auto; padding: 48px 24px; }
+  h1 { font-family: 'DM Serif Display', serif; font-size: 36px; line-height: 1.15; letter-spacing: -0.5px; margin-bottom: 10px; }
+  .subtitle { font-size: 15px; color: var(--text-muted); line-height: 1.6; margin-bottom: 40px; max-width: 540px; }
+
+  .legend { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
+  .chip { padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+  .chip-image { background: var(--amber-light); color: var(--amber-dark); }
+  .chip-video { background: var(--teal-light); color: var(--teal-dark); }
+  .chip-text { background: var(--blue-light); color: var(--blue-dark); }
+
+  .input-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; padding: 24px; margin-bottom: 20px;
+  }
+  .input-card label { display: block; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-hint); margin-bottom: 10px; }
+  textarea { width: 100%; min-height: 200px; font-family: 'DM Sans', sans-serif; font-size: 15px; line-height: 1.75; color: var(--text); background: transparent; border: none; outline: none; resize: vertical; }
+  textarea::placeholder { color: var(--text-hint); }
+
+  .actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .btn { padding: 10px 22px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; border-radius: 10px; cursor: pointer; border: none; transition: all 0.15s; }
+  .btn-primary { background: var(--text); color: #fff; }
+  .btn-primary:hover { opacity: 0.85; transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border-strong); }
+  .btn-ghost:hover { background: var(--bg); }
+
+  .copy-btn { display: none; align-items: center; gap: 6px; font-size: 12px; padding: 6px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border-strong); color: var(--text-muted); cursor: pointer; font-family: 'DM Sans', sans-serif; }
+  .copy-btn:hover { color: var(--text); }
+
+  .loading { display: none; align-items: center; gap: 12px; padding: 20px 0; font-size: 14px; color: var(--text-muted); }
+  .spinner { width: 20px; height: 20px; border: 2px solid var(--border-strong); border-top-color: var(--amber); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-msg { display: none; padding: 12px 16px; background: #FAECE7; border-radius: 10px; font-size: 13px; color: #993C1D; margin-top: 12px; border: 1px solid #F0997B; }
+
+  .results { display: none; margin-top: 32px; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+
+  .section-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.7px; color: var(--text-hint); margin-bottom: 14px; }
+
+  .annotated-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+    padding: 28px; font-size: 15px; line-height: 2.1; color: var(--text);
+    white-space: pre-wrap; margin-bottom: 32px;
+  }
+  mark.hl-image { background: linear-gradient(180deg,transparent 58%,#FAC77570 58%); border-bottom: 2px solid var(--amber); padding: 0 1px; border-radius: 2px; }
+  mark.hl-video { background: linear-gradient(180deg,transparent 58%,#5DCAA550 58%); border-bottom: 2px solid var(--teal); padding: 0 1px; border-radius: 2px; }
+  mark.hl-text  { background: linear-gradient(180deg,transparent 58%,#85B7EB50 58%); border-bottom: 2px solid var(--blue); padding: 0 1px; border-radius: 2px; }
+
+  .cards-grid { display: flex; flex-direction: column; gap: 14px; }
+  .sug-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; }
+  .card-top { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+  .type-chip { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; flex-shrink: 0; margin-top: 2px; }
+  .card-phrase { font-size: 14px; font-weight: 500; font-style: italic; line-height: 1.5; }
+  .card-desc { font-size: 13px; color: var(--text-muted); line-height: 1.55; margin-bottom: 12px; }
+  .card-links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .link-pill { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 500; text-decoration: none; border: 1px solid var(--border-strong); color: var(--text-muted); background: var(--bg); transition: all 0.15s; }
+  .link-pill:hover { background: var(--surface); color: var(--text); }
+  .text-note { font-size: 12px; color: var(--text-hint); padding: 4px 0; }
+
+  footer { text-align: center; padding: 40px 20px; font-size: 12px; color: var(--text-hint); }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="logo">script<span>.</span>annotate</div>
+  <span class="status-badge">✓ Prêt</span>
+</div>
+
+<div class="main">
+  <h1>Annote ton script,<br>trouve les visuels.</h1>
+  <p class="subtitle">Colle ton script ci-dessous. L'IA identifie les passages à illustrer et te propose des ressources visuelles pour chaque moment.</p>
+
+  <div class="legend">
+    <div class="legend-item"><span class="chip chip-image">Image</span> Photo ou illustration</div>
+    <div class="legend-item"><span class="chip chip-video">Vidéo</span> Footage ou clip</div>
+    <div class="legend-item"><span class="chip chip-text">Texte</span> Surimpression à l'écran</div>
+  </div>
+
+  <div class="input-card">
+    <label>Ton script</label>
+    <textarea id="scriptInput" placeholder="Colle ton script ici...&#10;&#10;Ex : La révolution industrielle a transformé nos sociétés. Des millions d'ouvriers ont quitté les campagnes pour rejoindre les usines. La vapeur et le charbon sont devenus les moteurs d'un monde nouveau."></textarea>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-primary" id="analyzeBtn" onclick="analyzeScript()">Analyser le script →</button>
+    <button class="btn btn-ghost" id="clearBtn" style="display:none" onclick="clearAll()">Effacer</button>
+    <button class="copy-btn" id="copyBtn" onclick="copyAnnotated()">📋 Copier le script annoté</button>
+  </div>
+
+  <div class="loading" id="loadingBox"><div class="spinner"></div><span id="loadingText">Analyse en cours…</span></div>
+  <div class="error-msg" id="errorBox"></div>
+
+  <div class="results" id="resultsSection">
+    <div class="section-label">Script annoté</div>
+    <div class="annotated-card" id="annotatedScript"></div>
+    <div class="section-label">Suggestions visuelles</div>
+    <div class="cards-grid" id="suggestionsBox"></div>
+  </div>
+</div>
+
+<footer>Outil personnel · Propulsé par Claude (Anthropic)</footer>
+
+<script>
+const loadingMsgs = ["Analyse en cours…", "Identification des passages visuels…", "Génération des suggestions…"];
+let loadingInterval;
+
+async function analyzeScript() {
+  const script = document.getElementById('scriptInput').value.trim();
+  if (!script) return showError("Colle d'abord un script dans la zone de texte.");
+
+  document.getElementById('analyzeBtn').disabled = true;
+  document.getElementById('errorBox').style.display = 'none';
+  document.getElementById('resultsSection').style.display = 'none';
+
+  let i = 0;
+  document.getElementById('loadingText').textContent = loadingMsgs[0];
+  loadingInterval = setInterval(() => { i=(i+1)%loadingMsgs.length; document.getElementById('loadingText').textContent = loadingMsgs[i]; }, 1800);
+  document.getElementById('loadingBox').style.display = 'flex';
+
+  try {
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ script })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Erreur serveur');
+    renderResults(script, data.annotations || []);
+  } catch(err) {
+    showError(err.message);
+  } finally {
+    clearInterval(loadingInterval);
+    document.getElementById('loadingBox').style.display = 'none';
+    document.getElementById('analyzeBtn').disabled = false;
+  }
+}
+
+function renderResults(script, annotations) {
+  let html = escHtml(script);
+  const sorted = [...annotations].sort((a,b) => script.indexOf(b.phrase) - script.indexOf(a.phrase));
+  for (const ann of sorted) {
+    if (!ann.phrase) continue;
+    const cls = ann.type==='image'?'hl-image':ann.type==='video'?'hl-video':'hl-text';
+    html = html.replace(new RegExp(escRegex(escHtml(ann.phrase)),'g'), `<mark class="${cls}">${escHtml(ann.phrase)}</mark>`);
+  }
+  document.getElementById('annotatedScript').innerHTML = html;
+
+  const box = document.getElementById('suggestionsBox');
+  box.innerHTML = '';
+  for (const ann of annotations) {
+    const q = encodeURIComponent(ann.searchQuery || ann.phrase);
+    const tc = ann.type==='image'?'chip-image':ann.type==='video'?'chip-video':'chip-text';
+    const tl = ann.type==='image'?'Image':ann.type==='video'?'Vidéo':'Texte';
+    let links = '';
+    if (ann.type==='text') {
+      links = `<div class="text-note">💬 Afficher ce texte en surimpression dans ta timeline</div>`;
+    } else if (ann.type==='image') {
+      links = `<a class="link-pill" href="https://www.pexels.com/fr-fr/rechercher/${q}/" target="_blank">Pexels →</a>
+               <a class="link-pill" href="https://unsplash.com/s/photos/${q}" target="_blank">Unsplash →</a>
+               <a class="link-pill" href="https://pixabay.com/images/search/${q}/" target="_blank">Pixabay →</a>`;
+    } else {
+      links = `<a class="link-pill" href="https://www.pexels.com/fr-fr/videos/rechercher/?query=${q}" target="_blank">Pexels Vidéos →</a>
+               <a class="link-pill" href="https://pixabay.com/videos/search/${q}/" target="_blank">Pixabay Vidéos →</a>
+               <a class="link-pill" href="https://www.storyblocks.com/video/search?query=${q}" target="_blank">Storyblocks →</a>`;
+    }
+    const card = document.createElement('div');
+    card.className = 'sug-card';
+    card.innerHTML = `
+      <div class="card-top">
+        <span class="type-chip ${tc}">${tl}</span>
+        <span class="card-phrase">« ${ann.phrase} »</span>
+      </div>
+      <p class="card-desc">${ann.description||''}</p>
+      <div class="card-links">${links}</div>`;
+    box.appendChild(card);
+  }
+
+  document.getElementById('resultsSection').style.display = 'block';
+  document.getElementById('clearBtn').style.display = 'inline-block';
+  document.getElementById('copyBtn').style.display = 'inline-flex';
+  document.getElementById('resultsSection').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escRegex(s) { return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }
+function showError(msg) { const b=document.getElementById('errorBox'); b.style.display='block'; b.textContent='⚠ '+msg; }
+function clearAll() {
+  document.getElementById('scriptInput').value='';
+  document.getElementById('resultsSection').style.display='none';
+  document.getElementById('clearBtn').style.display='none';
+  document.getElementById('copyBtn').style.display='none';
+  document.getElementById('errorBox').style.display='none';
+}
+function copyAnnotated() {
+  navigator.clipboard.writeText(document.getElementById('annotatedScript').innerText).then(()=>{
+    const b=document.getElementById('copyBtn'); b.textContent='✓ Copié !';
+    setTimeout(()=>{ b.textContent='📋 Copier le script annoté'; },2000);
+  });
+}
+document.getElementById('scriptInput').addEventListener('keydown', e => { if((e.ctrlKey||e.metaKey)&&e.key==='Enter') analyzeScript(); });
+</script>
+</body>
+</html>
